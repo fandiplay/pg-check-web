@@ -1,0 +1,1 @@
+{"description":"Verifikasi pembayaran QRIS via notifikasi Android + kode unik (tanpa payment gateway)","engines":{"node":">=18"},"name":"pg-notif-web","private":true,"scripts":{"start":"node server.js","test":"node test.mjs"},"type":"module","version":"0.1.0"}

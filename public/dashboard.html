@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard QNCheck</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f6f7f9;color:#111}
+.card{max-width:520px;margin:20px auto;background:#fff;border:1px solid #ddd;border-radius:16px;padding:20px}
+h1{font-size:20px;margin:0 0 14px}label{display:block;font-size:13px;color:#555;margin:12px 0 4px}
+input,select{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+button{width:100%;padding:13px;margin-top:14px;border:0;border-radius:10px;background:#111;color:#fff;font-size:15px;font-weight:700}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:14px}
+.badge{font-weight:800}.paid{color:#137547}.pending{color:#9a6a00}.expired{color:#b02a37}
+.err{color:#b02a37;font-size:14px;margin-top:8px}.hidden{display:none}.sub{color:#555;font-size:13px}
+</style></head><body>
+<div class="card" id="loginCard"><h1>Dashboard QNCheck</h1>
+<label>User</label><input id="user" autocomplete="username">
+<label>Password</label><input id="pass" type="password" autocomplete="current-password">
+<button id="loginBtn">Masuk</button><div class="err" id="loginErr"></div></div>
+
+<div class="card hidden" id="dashCard"><h1>Pengaturan QRIS</h1>
+<label>QRIS default buat transaksi</label>
+<select id="channel">
+<option value="both">Dua-duanya (GoPay + Listener)</option>
+<option value="gopay">GoPay Merchant saja (polling)</option>
+<option value="listener">Listener saja (Shopee/DANA)</option>
+</select>
+<button id="saveBtn">Simpan</button><div class="sub" id="saveMsg"></div>
+<h1 style="margin-top:22px">Status</h1><div id="status"></div>
+<h1 style="margin-top:22px">Order terakhir</h1><div id="orders"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){
+  const r=await fetch('/api/dashboard/status');
+  if(!r.ok){$('loginCard').classList.remove('hidden');$('dashCard').classList.add('hidden');return;}
+  const d=await r.json();
+  $('loginCard').classList.add('hidden');$('dashCard').classList.remove('hidden');
+  $('channel').value=d.settings.default_channel;
+  $('status').innerHTML=`
+    <div class="row"><span>Order pending</span><b>${d.pending}</b></div>
+    <div class="row"><span>Polling GoBiz</span><b>${d.gobiz.enabled?(d.gobiz.polling_active?'AKTIF':'tidur (hemat)'):'nonaktif'}</b></div>
+    <div class="row"><span>Kanal QRIS</span><b>${d.channels.map(c=>c.label).join(' + ')||'-'}</b></div>`;
+  $('orders').innerHTML=d.orders.map(o=>`<div class="row"><span>${o.product||'Order'}<br><span class="sub">Rp${o.total.toLocaleString('id-ID')}</span></span><span class="badge ${o.status}">${o.status}${o.paid_via?' · '+o.paid_via:''}</span></div>`).join('')||'<div class="sub">Belum ada order</div>';
+}
+$('loginBtn').onclick=async()=>{
+  const r=await fetch('/api/dashboard/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:$('user').value,password:$('pass').value})});
+  if(!r.ok){$('loginErr').textContent=(await r.json()).error||'Gagal masuk';return;}
+  load();
+};
+$('saveBtn').onclick=async()=>{
+  const r=await fetch('/api/dashboard/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({default_channel:$('channel').value})});
+  $('saveMsg').textContent=r.ok?'Tersimpan. Order berikutnya pakai pengaturan ini.':'Gagal simpan';
+};
+load();setInterval(load,5000);
+</script></body></html>
